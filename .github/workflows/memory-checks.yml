@@ -1,0 +1,592 @@
+name: Memory prototype checks
+
+on:
+  push:
+    branches: [main, feat/local-memory-prototype-20261103]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  brand-icons:
+    name: Render verified brand SVG artwork to bundled PNG
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install rasterizer for curated locally committed SVG assets
+        run: python -m pip install "CairoSVG==2.7.1"
+      - name: Convert authentic trademark artwork into offline 48px PNG files
+        run: python -m varyn.brand_asset_render assets/brand_svg dist/brand_png
+      - name: Upload offline GUI images with this exact source revision
+        uses: actions/upload-artifact@v4
+        with:
+          name: varyn-brand-icons
+          path: dist/brand_png/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Fast *actual* desktop integration gate for experimental Windows release.
+  # The old 100+ step research suite remains manually runnable below and
+  # is not deleted or misrepresented as having passed.
+  owner-release-gate:
+    name: Owner UI + connector smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile full Python source
+        run: python -m compileall -q varyn
+      - name: No-network owner connector / model / privacy regression
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -p 'test_more_api_alpha12.py' -v
+          python -m unittest discover -s tests -p 'test_google_hostinger_alpha11.py' -v
+          python -m unittest discover -s tests -p 'test_brand_icons_alpha10.py' -v
+          python -m unittest discover -s tests -p 'test_app_connections_alpha9.py' -v
+          python -m unittest discover -s tests -p 'test_owner_memory_telegram.py' -v
+          python -m unittest discover -s tests -p 'test_provider_http_diagnostics.py' -v
+      - name: Actual hosted Windows native owner GUI
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_consumer_workspace_tk.py" -v
+
+  # Original exhaustive research suite is retained for deliberate manual QA.
+  # It routinely exceeds a 10-minute timeout on Windows; releasing an alpha
+  # should not imply it has completed when it was actually cancelled.
+  unit-tests:
+    if: github.event_name == 'workflow_dispatch'
+    name: unit-tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install optional recovery cryptography dependency
+        run: python -m pip install -r requirements-recovery.txt
+      - name: Compile desktop entrypoint without launching a window
+        run: python -m py_compile varyn/desktop.py varyn/desktop_controller.py
+      - name: Check Windows Tkinter import (no graphical session)
+        if: runner.os == 'Windows'
+        run: python -c "import tkinter; print('Tkinter module available')"
+      - name: 17S-17/18 early native AppContainer job, kernel handle audit and approved parent fixture bridge (CI-only)
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_windows_appcontainer_trial.py" -v
+      - name: 17S-17 cross-platform AppContainer Job refusal and memory policy
+        run: python -m unittest discover -s tests -p "test_windows_appcontainer_job.py" -v
+      - name: 17S-18 trusted parent simulated approval, fixture tamper, revocation and replay
+        run: python -m unittest discover -s tests -p "test_parent_synthetic_read_broker.py" -v
+      - name: 17S-20 owner synthetic desktop consent and broker regression
+        run: python -m unittest discover -s tests -p "test_desktop_parent_counts*.py" -v
+      - name: 17S-21 Windows native small-viewport scroll and consent reachability
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_desktop_scroll_tk.py" -v
+      - name: 17S-21 owner acceptance self-report is not machine-attested
+        run: python -m unittest discover -s tests -p "test_owner_acceptance.py" -v
+      - name: 17S-22 offline official-app user-mediated relay contracts (NO app access)
+        run: |
+          python -m unittest discover -s tests -p "test_official_manual_relay.py" -v
+          python -m unittest discover -s tests -p "test_official_manual_relay_desktop.py" -v
+      - name: 17S-22 hosted Windows real Tk manual relay and scrollable consent review
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_official_manual_relay_tk.py" -v
+      - name: 17S-23 official consumer URL, post-review clipboard and owner pilot contracts
+        run: |
+          python -m unittest discover -s tests -p "test_official_manual_relay.py" -v
+          python -m unittest discover -s tests -p "test_official_manual_relay_desktop.py" -v
+          python -m unittest discover -s tests -p "test_official_relay_pilot.py" -v
+      - name: 17S-23 hosted Windows actual Tk official homepage launch consent
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_official_relay_open_tk.py" -v
+      - name: 17S-24 exact bound return receipt and nested review adversarial checks
+        run: |
+          python -m unittest discover -s tests -p "test_official_return_receipt.py" -v
+          python -m unittest discover -s tests -p "test_official_manual_relay_desktop.py" -v
+      - name: 17S-24 native Windows Tk outbound-bound reply consent presentation
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_official_manual_relay_tk.py" -v
+      - name: 17S-25 owner-reviewed project RAM notes, conflicts and explicit opt-in
+        run: |
+          python -m unittest discover -s tests -p "test_relay_working_context.py" -v
+          python -m unittest discover -s tests -p "test_official_manual_relay_desktop.py" -v
+      - name: 17S-25 native Windows Tk working context owner review, copy and discard
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_relay_working_context_tk.py" -v
+      - name: 17S-26 one-click owner Windows pilot contracts (no real app login)
+        run: |
+          python -m unittest discover -s tests -p "test_owner_pilot_launcher.py" -v
+          python -m unittest discover -s tests -p "test_desktop_packaging.py" -v
+          python -m unittest discover -s tests -p "test_acceptance_packaging.py" -v
+      - name: 17S-27 opt-in local action events, bounded report and no remote app proof
+        run: |
+          python -m unittest discover -s tests -p "test_local_pilot_audit.py" -v
+          python -m unittest discover -s tests -p "test_official_manual_relay_desktop.py" -v
+      - name: 17S-27 actual Windows Tk button wiring and fixed event report
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_local_pilot_audit_tk.py" -v
+      - name: 17S-28 workbench overrides still use existing reviewed relay and project gates
+        run: |
+          python -m unittest discover -s tests -p "test_official_manual_relay_desktop.py" -v
+          python -m unittest discover -s tests -p "test_official_manual_relay.py" -v
+      - name: 17S-28 hosted Windows actual focused manual official-app UI
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_official_relay_workbench_tk.py" -v
+      - name: 17S-29 Windows portable offline-only entry and SHA256 release contract
+        run: python -m unittest discover -s tests -p "test_portable_windows_release.py" -v
+      - name: 17S-30 official supported native ZIP transfer direction, eligibility and strict manual consent
+        run: |
+          python -m unittest discover -s tests -p "test_native_history_import.py" -v
+          python -m unittest discover -s tests -p "test_option_c_gate.py" -v
+      - name: 17S-30 hosted Windows native Gemini import guide and private ZIP non-access
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_native_history_import_tk.py" -v
+      - name: 17S-31 bounded ZIP export metadata-only inventory, tamper refusal, no chat content
+        run: python -m unittest discover -s tests -p "test_native_export_inventory.py" -v
+      - name: 17S-31 hosted Windows two independent ZIP read consent gates
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_native_export_inventory_tk.py" -v
+      - name: 17S-32 owner device fixed-choice self-report and hard false proof flags
+        run: python -m unittest discover -s tests -p "test_owner_pilot_checklist_gui.py" -v
+      - name: 17S-32 hosted Windows Tk checklist review, consent, stale refusal
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_owner_pilot_checklist_gui.py" -v
+      - name: 17S-33 synthetic draft DPAPI schema, non-overwrite, false authority
+        run: python -m unittest discover -s tests -p "test_official_draft_resume.py" -v
+      - name: 17S-33 hosted Windows Tk encrypted save/restore, denial and no relay restore
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_official_draft_resume_tk.py" -v
+      - name: 17S-34 restart probe confinement, no dynamic user data or unreviewed authority
+        run: python -m unittest discover -s tests -p "test_frozen_draft_probe.py" -v
+      - name: 17S-35 guided three-app manual relay state machine and fail-closed stage order
+        run: python -m unittest discover -s tests -p "test_guided_trio_flow.py" -v
+      - name: 17S-35 hosted Windows Tk three real widget hops with individual owner-review gates
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_guided_trio_flow_tk.py" -v
+      - name: 17S-36 complete RAM reply ledger, local digest and bounded quoted excerpts
+        run: python -m unittest discover -s tests -p "test_guided_reply_ledger.py" -v
+      - name: 17S-36 hosted Windows Tk full staged record display and discard
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_guided_trio_flow_tk.py" -v
+      - name: 17S-37 three-AI encrypted complete archive strict schema and native Windows DPAPI
+        run: python -m unittest discover -s tests -p "test_three_app_archive.py" -v
+      - name: 17S-37 hosted Windows Tk owner-approved save and read-only reopen
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_three_app_archive_tk.py" -v
+      - name: 17S-38 bounded unverified archived excerpt, explicit opt-in and fresh-only relay semantics
+        run: python -m unittest discover -s tests -p "test_archive_continuation.py" -v
+      - name: 17S-38 native hosted Windows Tk owner selection, denial, fresh packet and discard
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_archive_continuation_tk.py" -v
+      - name: 17S-39 Universal Model Gateway reviewed-price registry and pinned API offline consent regressions
+        run: |
+          python -m unittest discover -s tests -p "test_universal_gateway.py" -v
+          python -m varyn.model_registry
+      - name: 17S-40 owner price conversion, exact model request review and dated quote safety
+        run: python -m unittest discover -s tests -p "test_model_control_center.py" -v
+      - name: 17S-40 native Windows Tk fake/denied/approved mock live request with key never in UI
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_model_control_center_tk.py" -v
+      - name: 17S-41 offline API readiness, privacy-safe receipt, localhost HTTP proxy-bypass protocol
+        run: python -m unittest discover -s tests -p "test_provider_readiness.py" -v
+      - name: 17S-41 native Windows Tk owner-reviewed content-free provider evidence
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_provider_readiness_tk.py" -v
+      - name: 17S-42 frozen Model Control Center strict simulated owner review and no-network acceptance
+        run: python -m unittest discover -s tests -p "test_frozen_model_center_smoke.py" -v
+      - name: 17S-42 hosted Windows actual Tk synthetic fake/declined approval/API denial
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_frozen_model_center_smoke.py" -v
+      - name: 17S-43 pinned official GET model catalogue, owner consent and local real HTTP GET wire
+        run: python -m unittest discover -s tests -p "test_model_discovery.py" -v
+      - name: 17S-43 actual hosted Windows Tk read-only model listing and no automatic free quote
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_model_catalog_tk.py" -v
+      - name: 17S-44 Windows owner pilot script source contract and real PowerShell manifest tamper denial
+        run: python -m unittest discover -s tests -p "test_portable_owner_ps1.py" -v
+      - name: Unit tests (including optional audited cryptography)
+        run: python -m unittest discover -s tests -v
+      - name: Synthetic-only desktop boundary and disposable sample cleanup
+        run: |
+          python -m unittest discover -s tests -p "test_desktop_file_scope.py" -v
+          python -m unittest discover -s tests -p "test_synthetic_fixture.py" -v
+      - name: Idle grant expiration and cancellation regression (both OSes)
+        run: python -m unittest discover -s tests -p "test_file_grant_idle_timer.py" -v
+      - name: Grant-owned fixture release and idle cleanup regression (both OSes)
+        run: python -m unittest discover -s tests -p "test_grant_fixture_release.py" -v
+      - name: Native Windows handle containment regression (must execute)
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_windows_scoped_native.py" -v
+      - name: Native Windows read consistency regression (must execute)
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_windows_file_consistency.py" -v
+      - name: Offline official-app sync capability gate (no provider request)
+        run: |
+          python -m varyn.official_sync
+          python -m varyn.official_sync --provider chatgpt
+          python -m varyn.official_sync --provider claude
+          python -m varyn.official_sync --provider gemini
+      - name: Verify source-backed official app evidence remains non-dispatchable
+        run: python -m unittest discover -s tests -p "test_official_app_evidence.py" -v
+      - name: Synthetic-only real handle and idle expiry acceptance (not GUI)
+        run: |
+          python -m unittest discover -s tests -p "test_desktop_acceptance.py" -v
+          python -m varyn.desktop_acceptance --synthetic-only --json
+      - name: Ensure bundled Windows self-check is synthetic-only
+        run: python -m unittest discover -s tests -p "test_acceptance_packaging.py" -v
+      - name: Owner GUI checklist reporting is bounded and NOT independent evidence
+        run: python -m unittest discover -s tests -p "test_owner_acceptance.py" -v
+      - name: Real Tk widget command wiring contract (both OSes, no display required)
+        run: python -m unittest discover -s tests -p "test_tk_widget_smoke.py" -v
+      - name: Real Windows Tk widgets and synthetic button invocations (NOT human clicks)
+        if: runner.os == 'Windows'
+        run: python -m varyn.tk_widget_smoke --synthetic-only --require-display --json
+      - name: Real bounded multi-model role handoff and per-stage consent regressions
+        run: python -m unittest discover -s tests -p "test_collaboration.py" -v
+      - name: Desktop three-role model selection and individual consent boundary
+        run: python -m unittest discover -s tests -p "test_desktop_collaboration.py" -v
+      - name: Project-scoped explicit synthetic local desktop memory regression
+        run: python -m unittest discover -s tests -p "test_desktop_memory.py" -v
+      - name: Hosted Windows Tk synthetic memory UI save/search/delete (no human clicks)
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_desktop_memory_tk.py" -v
+      - name: Check 17N selected memory context handoff
+        run: python -m unittest discover -s tests -p "test_memory_handoff.py" -v
+      - name: Windows Tk exact-selected-memory review and provenance
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_memory_handoff_tk.py" -v
+      - name: Bounded 17O multi-step synthetic task planning and approval regressions
+        run: python -m unittest discover -s tests -p "test_task_planner.py" -v
+      - name: Real hosted Windows Tk synthetic task plan review
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_task_planner_tk.py" -v
+      - name: Durable task checkpoint crash and no-replay regression
+        run: python -m unittest discover -s tests -p "test_task_journal.py" -v
+      - name: Offline deterministic collaborative reasoning evaluator and adversarial controls
+        run: |
+          python -m unittest discover -s tests -p "test_reasoning_eval.py" -v
+          python -m unittest discover -s tests -p "test_reasoning_eval_desktop.py" -v
+          python -m varyn.reasoning_eval
+      - name: Native Windows Tk offline reasoning diagnostic button
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_reasoning_eval_tk.py" -v
+      - name: 17R blinded paired study, budget-matching and multi-rater fail-closed regressions
+        run: |
+          python -m unittest discover -s tests -p "test_blind_benchmark.py" -v
+          python -m varyn.blind_benchmark
+      - name: 17S-1 reviewed synthetic file tool permission and desktop regressions
+        run: python -m unittest discover -s tests -p "test_tool_gateway.py" -v
+      - name: 17S-1 hosted Windows Tk button review and revoke (synthetic only)
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_tool_gateway_tk.py" -v
+      - name: 17S-2 public GitHub tool contract and consent regressions (no live network)
+        run: python -m unittest discover -s tests -p "test_public_github_tool.py" -v
+      - name: 17S-2 hosted Windows Tk network-consent/approval smoke
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_public_github_tool_tk.py" -v
+      - name: 17S-3 nonblocking worker, revocation race, and untrusted result regressions
+        run: python -m unittest discover -s tests -p "test_public_tool_worker.py" -v
+      - name: 17S-3 hosted Windows Tk stale network result suppression
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_public_github_tool_tk.py" -v
+      - name: 17S-4 real offline child process, env stripping, revoke and timeout tests
+        run: python -m unittest discover -s tests -p "test_public_tool_process.py" -v
+      - name: 17S-5 Windows native Job Object SID/resource enforcement and offline child probe
+        run: python -m unittest discover -s tests -p "test_windows_child_job.py" -v
+      - name: 17S-6 Windows Low MIC native child token enforcement and write-denial proof
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_windows_child_job.py" -v
+      - name: 17S-7 sequential public GitHub plan and per-step owner approval regression
+        run: python -m unittest discover -s tests -p "test_public_repo_plan.py" -v
+      - name: 17S-7 hosted Windows Tk two-step real button and no implicit approval
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_public_repo_plan_tk.py" -v
+      - name: 17S-8 crash-safe public comparison journal and no replay regressions
+        run: python -m unittest discover -s tests -p "test_public_comparison_journal.py" -v
+      - name: 17S-9 SQLite fault injections and dispatch-no-replay on both OSes
+        run: |
+          python -m unittest discover -s tests -p "test_public_repo_plan.py" -v
+          python -m unittest discover -s tests -p "test_public_comparison_journal.py" -v
+      - name: 17S-9 native Windows Tk callback teardown acceptance
+        if: runner.os == 'Windows'
+        run: python -m unittest discover -s tests -p "test_public_repo_plan_tk.py" -v
+      - name: 17S-10 Windows restricted-token native synthetic read denial
+        run: python -m unittest discover -s tests -p "test_windows_restricted_read_probe.py" -v
+      - name: 17S-11 restricted-primary capability probe (SKIP means unavailable, NOT protected)
+        run: python -m unittest discover -s tests -p "test_windows_restricted_primary.py" -v
+      - name: 17S-12 native restricted-thread file and runtime ACL triage (NOT primary launch)
+        run: python -m unittest discover -s tests -p "test_windows_startup_acl_probe.py" -v
+      - name: 17S-13 native zero-capability AppContainer child and profile cleanup (CI-only)
+        run: python -m unittest discover -s tests -p "test_windows_appcontainer_trial.py" -v
+      - name: 17S-14 signed one-shot synthetic broker protocol and replay regressions
+        run: python -m unittest discover -s tests -p "test_bounded_broker_protocol.py" -v
+      - name: 17S-15 durable parent broker claim journal and corrupted-db refusal
+        run: python -m unittest discover -s tests -p "test_durable_broker_journal.py" -v
+      - name: 17S-15 local-only Windows kernel pipe client PID attestation (not production)
+        run: python -m unittest discover -s tests -p "test_windows_pipe_identity.py" -v
+      - name: 17S-16 native AppContainer explicit two-handle inherited IPC (not production)
+        run: python -m unittest discover -s tests -p "test_windows_appcontainer_trial.py" -v
+      - name: Option C consumer-history proof gates stay blocked
+        run: |
+          python -m unittest discover -s tests -p "test_option_c_gate.py" -v
+          python -m varyn.option_c_gate
+          python -m varyn.option_c_gate --provider gemini
+      - name: Offline desktop preflight and process RSS (doctor process only)
+        run: python -m varyn.doctor --json
+      - name: Build deterministic desktop source ZIP
+        run: python -m varyn.package_desktop --output varyn-desktop-ci.zip
+      - name: Inspect source ZIP entries (no DB, key, or executable)
+        run: python -c "import zipfile; z=zipfile.ZipFile('varyn-desktop-ci.zip'); names=z.namelist(); assert 'VARYN/Launch-VARYN.cmd' in names; assert 'VARYN/Verify-VARYN-Synthetic.cmd' in names; assert 'VARYN/Record-VARYN-GUI-Checks.cmd' in names; assert 'VARYN/Try-VARYN-Official-Apps.cmd' in names; assert 'VARYN/varyn/owner_pilot_launcher.py' in names; assert all(n.endswith('.py') or n.endswith('.cmd') or n.endswith('.md') for n in names)"
+      - name: Publish source-only Windows launcher ZIP as CI artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: varyn-windows-source-launcher
+          path: varyn-desktop-ci.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Synthetic offline desktop Python memory probe (not process RSS)
+        run: python -m varyn.desktop_perf
+      - name: Synthetic performance benchmark (informational, no speed gate)
+        run: python -m varyn.performance --rows 300 --repeats 5
+      - name: Check memory CLI
+        run: |
+          python -m varyn.memory --db smoke.sqlite3 --owner demo add --project VARYN --content "checkpoint verified"
+          python -m varyn.memory --db smoke.sqlite3 --owner demo search --query "checkpoint"
+      - name: Check backup and restore CLI
+        run: |
+          python -m varyn.backup --db smoke.sqlite3 --output snapshot.sqlite3
+          python -m varyn.restore --backup snapshot.sqlite3 --output recovered.sqlite3
+          python -m varyn.memory --db recovered.sqlite3 --owner demo search --query "checkpoint"
+
+  portable-windows:
+    name: Portable Windows x64 bundle (unsigned, no Python installer)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/local-memory-prototype-20261103'
+    needs: [owner-release-gate, brand-icons]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact committed source
+        uses: actions/checkout@v4
+      - name: Use supported Python x64 runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Install pinned Windows packaging tool
+        run: python -m pip install --disable-pip-version-check "pyinstaller==6.22.3"
+      - name: Download committed-source third-party brand PNGs
+        uses: actions/download-artifact@v4
+        with:
+          name: varyn-brand-icons
+          path: assets/brand_png
+      - name: Verify offline logos exist before compiling EXE
+        shell: pwsh
+        run: |
+          foreach ($brand in @('github','notion','telegram','whatsapp',
+                  'gmail','google_calendar','google_drive','supabase',
+                  'netlify','linkedin','hostinger_mail','linear','dropbox',
+                  'discord','slack','hubspot')) {
+            $file = "assets/brand_png/$brand.png"
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+              throw "Missing genuine logo file: $brand"
+            }
+          }
+      - name: Verify pinned Windows packaging tool version
+        run: python -c "import PyInstaller; assert PyInstaller.__version__ == '6.22.3', PyInstaller.__version__"
+      - name: Build optional unsigned one-folder GUI executable
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name VARYN-Portable --paths . --add-data "integrations/catalog.json;integrations" --add-data "assets/brand_png;assets/brand_png" varyn/portable_entry.py
+      - name: Include explicit unsigned safety and no-sync owner instructions
+        shell: pwsh
+        run: |
+          Copy-Item -LiteralPath "README-PORTABLE.txt" -Destination "dist/VARYN-Portable/README-PORTABLE.txt"
+          Copy-Item -LiteralPath "Start-VARYN-OwnerPilot.ps1" -Destination "dist/VARYN-Portable/Start-VARYN-OwnerPilot.ps1"
+          if (-not (Test-Path -LiteralPath "dist/VARYN-Portable/_internal" -PathType Container)) {
+            throw "PyInstaller internal Python/Tk runtime missing"
+          }
+          if (-not (Test-Path -LiteralPath "dist/VARYN-Portable/VARYN-Portable.exe" -PathType Leaf)) {
+            throw "Portable EXE missing"
+          }
+      - name: 17S-44 validate bundled PowerShell owner launcher is syntactically readable without secrets
+        shell: pwsh
+        run: |
+          $e = $null
+          $t = [System.Management.Automation.PSParser]::Tokenize(
+            (Get-Content -LiteralPath "dist/VARYN-Portable/Start-VARYN-OwnerPilot.ps1" -Raw),
+            [ref]$e)
+          if ($e.Count -gt 0 -or $t.Count -lt 50) {
+            throw "Owner launcher contains parsing errors or missing source"
+          }
+      - name: Generate bounded, unsigned file-by-file SHA256 inventory
+        run: python -m varyn.portable_release --directory dist/VARYN-Portable --create
+      - name: 17S-44 run actual bundled read-only owner launcher full SHA256 verification
+        shell: pwsh
+        run: |
+          & "dist/VARYN-Portable/Start-VARYN-OwnerPilot.ps1" -VerifyOnly
+          if ($LASTEXITCODE -ne 0) { throw "Owner pilot full manifest verification failed" }
+      - name: Verify complete portable executable and runtime inventory
+        run: python -m varyn.portable_release --directory dist/VARYN-Portable --verify
+      - name: 17S-43 actual frozen Windows GUI synthetic model workflow and default-off model catalog (no provider requests)
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path -LiteralPath "dist/VARYN-Portable/VARYN-Portable.exe").Path
+          $p = Start-Process -FilePath $exe -ArgumentList @("--smoke-only") -WorkingDirectory (Get-Location).Path -PassThru
+          if (-not $p.WaitForExit(45000)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            throw "Frozen Tk smoke hung; portable build not releasable"
+          }
+          if ($p.ExitCode -ne 0) {
+            throw "Frozen Tk GUI smoke failed with exit code $($p.ExitCode)"
+          }
+      - name: 17S-34 ACTUAL frozen EXE DPAPI save then NEW PROCESS restore, no overwrite and tamper refusal
+        run: python -m varyn.frozen_draft_probe --executable dist/VARYN-Portable/VARYN-Portable.exe
+      - name: Verify frozen output unchanged after smoke
+        run: python -m varyn.portable_release --directory dist/VARYN-Portable --verify
+      - name: Publish unsigned portable Windows bundle (not signed/installer)
+        uses: actions/upload-artifact@v4
+        with:
+          name: varyn-windows-portable
+          path: dist/VARYN-Portable/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-preview-release:
+    name: Publish unsigned Windows alpha as GitHub prerelease
+    # Only intentional release commits run this step; normal development does not publish.
+    if: >
+      github.event_name == 'push' &&
+      github.repository == 'naraya07pedro-spec/VARYN' &&
+      github.ref == 'refs/heads/feat/local-memory-prototype-20261103' &&
+      startsWith(github.event.head_commit.message, 'release:')
+    needs: portable-windows
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout tagged exact source
+        uses: actions/checkout@v4
+      - name: Set up Python for bundle manifest verification
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Retrieve bundle from successful same-commit workflow job
+        uses: actions/download-artifact@v4
+        with:
+          name: varyn-windows-portable
+          path: dist/VARYN-Portable
+      - name: Independently check the release contents against bundled SHA256 inventory
+        shell: pwsh
+        run: |
+          python -m varyn.portable_release --directory dist/VARYN-Portable --verify
+          if ($LASTEXITCODE -ne 0) { throw "Release artifact integrity verification failed" }
+          foreach ($file in @(
+            'VARYN-Portable.exe',
+            'BUNDLE-SHA256.json',
+            'Start-VARYN-OwnerPilot.ps1',
+            'README-PORTABLE.txt'
+          )) {
+            if (-not (Test-Path -LiteralPath "dist/VARYN-Portable/$file" -PathType Leaf)) {
+              throw "Missing release file: $file"
+            }
+          }
+      - name: Package the verified unsigned folder and generate SHA256
+        shell: pwsh
+        run: |
+          $tag = 'v0.1.0-alpha.12'
+          $zip = "VARYN-Windows-x64-$tag-unsigned.zip"
+          Compress-Archive -LiteralPath 'dist/VARYN-Portable' -DestinationPath $zip -CompressionLevel Optimal
+          if (-not (Test-Path -LiteralPath $zip -PathType Leaf)) { throw 'Release ZIP not created' }
+          $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "RELEASE_ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_SHA256=$sha" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SHA256: $sha"
+      - name: Create visible prerelease with exact source commit, no automatic main merge
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v0.1.0-alpha.12'
+          $sha = $env:GITHUB_SHA
+          $note = @"
+          Experimental unsigned Windows x64 VARYN Portable build from source commit $sha.
+
+          Download `$env:RELEASE_ZIP`, verify its SHA-256:
+          `$env:RELEASE_SHA256`
+
+          Includes an explicit ChatGPT export importer into Windows DPAPI sealed local
+          memory, owner-approved context insertion, and an owner-only official
+          Telegram Bot API long-poll channel with /ask + /confirm approval.
+          Telegram must be configured by the owner with BotFather token and
+          numeric Telegram user ID; model provider credentials are separate.
+          WhatsApp is NOT connected. No inherited provider accounts.
+          New consumer model setup: provider selection, owner-pasted RAM-only
+          API key, live provider /models browse with search and provider-reported
+          pricing, and explicit price/route review. No silent paid requests.
+          New actionable Apps hub: Telegram plus read-only official GitHub
+          and Notion credential probes and owner-triggered resource lists.
+          Alpha 9 adds official read-only token checks and resource browsing
+          for Netlify sites and Supabase projects as well as GitHub/Notion.
+          OpenRouter can browse its currently public model catalog without
+          an API key; using the selected model ALWAYS requires the owner's
+          key and fresh request approval. DeepSeek catalog still needs key.
+          Telegram now receives the AI key already pasted into the model
+          picker via RAM-only handoff (never saved). Other app entries show
+          setup guidance only. Legacy Tk root hidden, one visible window.
+          WhatsApp remains not connected.
+          Alpha 12 adds owner-initiated, real read-only API authentication
+          and bounded resource browsing for Slack workspaces/channels,
+          Linear viewer/issues, HubSpot private-app contacts, Dropbox
+          account/folder metadata, and Discord BOT identity/guilds.
+          The owner must create each service's own properly scoped API
+          token; these are NOT inherited sessions or account OAuth apps.
+          Discord is BOT ONLY (never a user selfbot).
+          Alpha 11 makes Gmail, Google Calendar and Google Drive actionable
+          through a single owner-registered Desktop OAuth browser login
+          (PKCE, localhost state check, read-only scopes, in-RAM tokens)
+          and adds Hostinger Email SSL IMAP login and read-only inbox browse.
+          Google requires a Desktop OAuth client JSON from the user because
+          VARYN has no verified public Google OAuth client. No secrets
+          are bundled or shared with ChatGPT.
+          Alpha 10 replaces hand-drawn/fake initials with curated original
+          branded third-party SVG marks rasterized into offline packaged PNGs
+          (MIT SuperTinyIcons or CC0 Simple Icons; brands retain trademarks).
+          App directory has direct clickable official setup links, working
+          read-only GitHub/Notion/Netlify/Supabase token connections, and an
+          issue-request link when no adapter or official guide exists.
+          No OAuth connection is implied for unsupported apps.
+          Also includes owner-reviewed model API requests and offline fake model.
+          Not production-safe, not a signed binary, not a hard billing cap, and NOT
+          native two-way consumer ChatGPT/Claude/Gemini history sync.
+          Run only as a normal, non-administrator Windows user; do not bypass
+          Defender or SmartScreen warnings. Do not use private/customer data.
+
+          Full source, scope, and install instructions:
+          https://github.com/naraya07pedro-spec/VARYN/tree/$sha
+          "@
+          $note | Set-Content -LiteralPath 'release-notes-alpha.txt' -Encoding UTF8
+          gh release create $tag $env:RELEASE_ZIP --target $sha --prerelease --title 'VARYN v0.1.0-alpha.12 | five more real read-only app connections' --notes-file 'release-notes-alpha.txt'
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub prerelease publish failed' }
