@@ -2,7 +2,7 @@
 
 VARYN is an experimental Windows desktop app (Python, Tkinter) that sends a request to an LLM provider or a connected app only after the owner has reviewed and approved that exact request.
 
-[![GitHub Actions](https://img.shields.io/badge/CI-Release%20passed-16a34a?logo=githubactions)](https://github.com/naraya07pedro-spec/VARYN/actions/runs/42248431919)
+[![CI](https://github.com/naraya07pedro-spec/VARYN/actions/workflows/memory-checks.yml/badge.svg?branch=main)](https://github.com/naraya07pedro-spec/VARYN/actions/workflows/memory-checks.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/release/naraya07pedro-spec/VARYN?include_prereleases&label=pre-release)](https://github.com/naraya07pedro-spec/VARYN/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-111827.svg)](LICENSE)
 
